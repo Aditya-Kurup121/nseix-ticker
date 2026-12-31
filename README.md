@@ -20,15 +20,29 @@ Needs Python 3.11+ and `requests`. All settings are in `config/`: `settings.toml
 (indices + stocks from NSE's official MCP), `nseix.toml` (NSE IX contracts).
 
 **Status of each price:** `live`, `closed` (market closed, last price), `stale` (market open but no newer price for
-5 minutes), `settlement` (NSE IX index with no live price), `no_price`.
+8 minutes), `settlement` (NSE IX index with no live price), `no_price`.
+
+**On the ticker:** old prices are grey, without a time. Price times and expiry dates are on the control panel ("Price times and
+expiry dates"). Only the nearest NSE IX contract is shown; both can be changed under "Details".
+
+**From Vritaant's control panel:** direction, repeat, card spacing, logo size, message, own order of the instruments (drag or arrows),
+saved settings (`data/profiles.json`), refresh time, the Light look and WIPRO.
+
+**Changing something on the control panel:** choose it, check the preview, then press **Apply** in that section (or "Apply all changes"
+at the top). Undo goes back to what the ticker has now.
+
+**Messages:** designs and the occasion buttons are in `config/display.toml` (`[message_styles]`, `[occasions]`).
 
 **To do every year:** add the new holidays to `nse.toml` and `nseix.toml` (2027 is in). Muhurat trading timings go into
 `special_hours` in the same files.
 
-**Screen buttons on the control panel:** "Office wall" squeezes the picture (wall stretch 5.6) because the wall pulls it
+**Screen buttons on the control panel:** "Office wall" squeezes the picture (wall stretch 4.7) because the wall pulls it
 sideways; it looks squashed on a laptop. "Normal screen" is for a monitor or TV. Card design and wall fit: Vritaant.
 
 **Centring on the big screen:** click the ticker page, then press Up / Down to move it 1% at a time (saved by itself).
 Press R to show or hide numbered lines (% of the screen height), to see which part of the picture the big screen shows.
 
-**Looks:** the control panel's "LED board" button is the starting look (black band, two rows per price). "Navy cards" is Vritaant's design.
+**Looks:** "LED board" is the starting look (black). "White board" is the same on white. "Navy cards" is Vritaant's design.
+
+**Branding:** NSE IX and GIFT NIFTY logos take turns after every 2 prices, with a thin line in NSE IX colours
+along the bottom. Settings: `[logos]`, `[logos_between]` and `[brand_line]` in `config/display.toml`; pictures: `web/logos` (`_light` = for light looks).

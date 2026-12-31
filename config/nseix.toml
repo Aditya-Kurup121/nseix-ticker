@@ -60,7 +60,7 @@ EQTYDR = "depository_receipts"
 no_expiry = ["us_stocks", "depository_receipts"]   # not derivatives; the site gives them a dummy 2035 expiry
 
 [display.names]                        # NSE IX symbol -> name on the ticker
-NIFTY = "NIFTY 50"
+NIFTY = "GIFT NIFTY"                   # the market name of NSE IX's NIFTY 50 contracts
 BANKNIFTY = "NIFTY BANK"
 FINNIFTY = "NIFTY Financial Services"
 NIFTYIT = "NIFTY IT"

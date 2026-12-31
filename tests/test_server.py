@@ -51,13 +51,32 @@ class ServerTest(unittest.TestCase):
     def test_wrong_values_are_refused(self):
         good = self.look()
         for bad in ({"cross_seconds": 0}, {"font": "x"}, {"paused": "no"}, {"groups": []}, {"hidden": [1]},
-                    {"colors": {**good["colors"], "up": "red;}"}}, {"extra": 1}, {"stretch": 0}, {"change_shown": "none"},
+                    {"colors": {**good["colors"], "up": "red;}"}}, {"extra": 1}, {"order": [1]}, {"message": "x" * 201}, {"message_color": "red"},
+                    {"direction": "up"}, {"message_position": "top"}, {"message_every": 0}, {"message_style": "x"}, {"gap": -1}, {"loop": 1}, {"stretch": 0}, {"change_shown": "none"},
                     {"groups": [{**g, "line": 3} for g in good["groups"]]}):
             r = requests.post(self.url + "/api/display", json={**good, **bad}, timeout=5)
             self.assertEqual(r.status_code, 400, bad)
         self.assertEqual(requests.post(self.url + "/api/display", data="{", timeout=5,
                                        headers={"Content-Type": "application/json"}).status_code, 400)
         self.assertEqual(self.look(), good)
+
+    def test_message_designs_and_occasions(self):
+        d = self.cfg["display"]
+        self.assertEqual(d["choices"]["message_style"], ["nseix", "plain", *[s for s in d["message_styles"] if s != "nseix"]])
+        for name, occasion in d["occasions"].items():
+            new = {**self.look(), **occasion}
+            self.assertEqual(requests.post(self.url + "/api/display", json=new, timeout=5).status_code, 200, name)
+
+    def test_settings_saved_under_a_name(self):
+        def post(**body):
+            return requests.post(self.url + "/api/profiles", json=body, timeout=5)
+        look = {**self.look(), "message": "Welcome", "order": ["nse|stocks|TCS"]}
+        self.assertEqual(post(name=" Event ", settings=look).json()["profiles"], {"Event": look})
+        self.assertEqual(Display(self.cfg).profiles, {"Event": look})                 # survives a restart
+        self.assertEqual(self.look()["message"], "")                                  # the ticker itself has not changed
+        for bad in ({"name": "", "settings": look}, {"name": "x", "settings": {"font": "Arial"}}, {"settings": look}):
+            self.assertEqual(post(**bad).status_code, 400, bad)
+        self.assertEqual(post(name="Event", settings=None).json()["profiles"], {})
 
     def test_other_websites_are_refused(self):
         good = self.look()
@@ -72,6 +91,16 @@ class ServerTest(unittest.TestCase):
         self.assertEqual(got["groups"][0], {"id": "nse_stocks", "on": False, "line": 2})
         self.assertEqual((len(got["groups"]), got["font"], got["text_size"]),
                          (len(self.cfg["display"]["groups"]), self.cfg["display"]["defaults"]["font"], 50))
+
+    def test_only_listed_logos_are_served(self):
+        self.assertEqual(requests.get(self.url + "/logos/nseix.png", timeout=5).status_code, 200)
+        logos = self.cfg["display"]["logos"]
+        self.assertTrue(set(self.cfg["display"]["logos_between"]["order"]) <= set(logos))
+        for logo in logos.values():
+            for name in (logo["file"], logo["light"]):
+                self.assertEqual(requests.get(self.url + "/logos/" + name, timeout=5).status_code, 200, name)
+        for path in ("/logos/nse.png", "/logos/../ticker.html", "/logos/%2e%2e/%2e%2e/main.py"):
+            self.assertEqual(requests.get(self.url + path, timeout=5).status_code, 404, path)
 
     def test_every_button_gives_allowed_settings(self):
         d = Display(self.cfg)

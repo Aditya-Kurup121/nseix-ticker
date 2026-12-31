@@ -89,9 +89,11 @@ def _pick(records, src, category, now, symbols=None):
         if rec is None:
             log.warning("NSE did not send %s", symbol)
             continue
-        out.append(items.make("nse", category, symbol, symbol, now, ltp=items.number(rec.get(f["ltp"])),
-                              change=items.number(rec.get(f["change"])),
-                              pct_change=items.number(rec.get(f["pct_change"])),
+        ltp, change, pct = (items.number(rec.get(f[k])) for k in ("ltp", "change", "pct_change"))
+        close = items.number(rec.get(f["prev_close"])) if "prev_close" in f else None
+        if ltp and close:
+            change, pct = round(ltp - close, 2), round((ltp - close) / close * 100, 2)
+        out.append(items.make("nse", category, symbol, symbol, now, ltp=ltp, change=change, pct_change=pct,
                               exchange_time=items.when(rec.get(f["exchange_time"]), src["time_format"], now.tzinfo)))
     if not out:
         raise RuntimeError(f"NSE sent none of the {category} in config/nse.toml")

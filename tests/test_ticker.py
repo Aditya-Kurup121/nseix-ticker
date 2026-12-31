@@ -5,7 +5,7 @@ import json
 import tempfile
 import threading
 import unittest
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from unittest import mock
 
@@ -228,6 +228,15 @@ class RunnerTest(unittest.TestCase):
 
 
 class SlowNseTest(unittest.TestCase):
+    def test_stock_change_is_worked_out_from_the_previous_close(self):
+        src = config.load()["nse"]["stocks"]
+        rec = {"symbol": "BSE", "lastTradedPrice": 4102.3, "preClosePrice": 3966.0, "change": 138.7, "perChange": 3.5}
+        now = datetime(2026, 12, 31, 11, 40, tzinfo=timezone(timedelta(hours=5, minutes=30)))
+        item = nse._pick([rec], src, "stocks", now, ["BSE"])[0]
+        self.assertEqual((item["change"], item["pct_change"]), (136.3, 3.44))
+        del rec["preClosePrice"]                              # not sent: NSE's own change is used
+        self.assertEqual(nse._pick([rec], src, "stocks", now, ["BSE"])[0]["change"], 138.7)
+
     def stocks(self, bad, error):
         s = Stocks(copy.deepcopy(CFG))
         s.mcp.cfg = {**s.mcp.cfg, "pause_seconds": 0}

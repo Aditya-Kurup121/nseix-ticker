@@ -17,6 +17,9 @@ class Display:
         self.path = config.folder(cfg, "data_dir") / "display.json"
         self.lock = threading.Lock()
         self.current = self._read()
+        self.profiles_path = self.path.with_name("profiles.json")
+        saved = storage.load_latest(self.profiles_path)
+        self.profiles = saved if isinstance(saved, dict) else {}       # {name: settings}, saved on the control panel
 
     def defaults(self):
         out = copy.deepcopy(self.cfg["defaults"])
@@ -69,16 +72,33 @@ class Display:
                 and isinstance(g["on"], bool) and g["line"] in (1, 2)
                 for g in groups) or sorted(g["id"] for g in groups) != sorted(g["id"] for g in base["groups"]):
             raise ValueError("the list of groups is not complete")
-        hidden = new["hidden"]
-        if not isinstance(hidden, list) or len(hidden) > 5000 \
-                or not all(isinstance(h, str) and len(h) < 200 for h in hidden):
-            raise ValueError("the list of hidden instruments is not valid")
+        for key in ("hidden", "order"):
+            if not isinstance(new[key], list) or len(new[key]) > 5000 \
+                    or not all(isinstance(k, str) and len(k) < 200 for k in new[key]):
+                raise ValueError(f"the list of instruments ({key}) is not valid")
+        if not isinstance(new["message"], str) or len(new["message"]) > 200:
+            raise ValueError("the message can have up to 200 characters")
+        if not isinstance(new["message_color"], str) or not COLOR.fullmatch(new["message_color"]):
+            raise ValueError("colours must look like #1a2b3c")
         return new
 
     def save(self, new):
         with self.lock:
             storage.save_latest(self.path, self.check(new))
             self.current = new
+
+    def save_profile(self, name, settings):
+        """Keep these settings under a name; settings = None deletes it."""
+        if not isinstance(name, str) or not 1 <= len(name.strip()) <= 50:
+            raise ValueError("the name must have 1 to 50 characters")
+        with self.lock:
+            new = {k: v for k, v in self.profiles.items() if k != name.strip()}
+            if settings is not None:
+                if len(new) >= 50:
+                    raise ValueError("there are already 50 saved settings - delete one first")
+                new[name.strip()] = self.check(settings)
+            storage.save_latest(self.profiles_path, new)
+            self.profiles = new
 
     def reset(self):
         """Delete the saved changes, so config/display.toml decides again."""

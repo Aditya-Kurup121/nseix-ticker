@@ -18,7 +18,7 @@
   section { background: #fff; border: 1px solid var(--line); border-radius: 8px; padding: 18px 20px; min-width: 0; }
   .stack { display: grid; gap: 20px; align-content: start; min-width: 0; }
   .wide { grid-column: 1 / -1; }
-  button, select, input[type=search] { font: inherit; color: inherit; min-height: 36px; border: 1px solid #aaa5c4; border-radius: 6px; background: #fff; padding: 5px 12px; }
+  button, select, input[type=search], input[type=text] { font: inherit; color: inherit; min-height: 36px; border: 1px solid #aaa5c4; border-radius: 6px; background: #fff; padding: 5px 12px; }
   button { cursor: pointer; } button:hover:not(:disabled) { background: #eceaf6; } button:disabled { opacity: .35; cursor: default; }
   header button, header a { color: var(--brand); background: #fff; border: 0; border-radius: 6px; padding: 7px 14px; text-decoration: none; min-height: 36px; }
   header button { min-width: 88px; font-weight: 600; } header a:hover { background: #eceaf6; }
@@ -29,7 +29,7 @@
   #preview iframe { position: absolute; left: 0; top: 0; width: 1600px; height: 900px; border: 0; transform-origin: 0 0; pointer-events: none; }
   .row { display: grid; grid-template-columns: 130px 1fr 128px; gap: 12px; align-items: center; min-height: 44px; }
   .row output { color: var(--soft); font-size: 14px; }
-  .row > select { grid-column: 2 / -1; justify-self: start; min-width: 160px; }
+  .row > select, .row > input[type=color] { grid-column: 2 / -1; justify-self: start; min-width: 160px; }
   input[type=range] { width: 100%; accent-color: var(--brand); }
   input[type=checkbox] { width: 18px; height: 18px; accent-color: var(--brand); margin: 0; flex: none; }
   .check { display: flex; gap: 10px; align-items: center; min-height: 36px; cursor: pointer; }
@@ -43,29 +43,38 @@
   .count { color: var(--soft); font-size: 14px; }
   #groups button { width: 36px; padding: 0; }
   #tools { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 14px; } #tools input { flex: 1; min-width: 200px; }
-  #items h3 { font-size: 14px; margin: 14px 0 4px; color: var(--soft); }
-  #items ul { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 0 20px; }
+  #items { max-height: 480px; overflow: auto; } #items li { display: flex; align-items: center; gap: 12px; border-top: 1px solid var(--line); padding: 2px 4px; cursor: grab; }
+  #items li.over { background: #eceaf6; } #items .check { flex: 1; min-width: 0; } #items li > span { color: var(--soft); font-size: 14px; text-align: right; }
+  #items .from { width: 170px; } #items .price { width: 100px; } #items .move { width: 70px; } #items button { width: 36px; padding: 0; }
+  .hint { margin: 8px 0 0; color: var(--soft); font-size: 14px; }
+  .apply { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--line); }
+  .apply .go { min-width: 110px; font-weight: 600; } .apply .go:not(:disabled) { background: var(--brand); color: #fff; border-color: var(--brand); }
+  .apply .go:hover:not(:disabled) { background: #2b2062; } .apply span { color: var(--soft); font-size: 14px; } #apply_all { background: #ffc233; color: #211c42; }
+  input[type=text] { width: 100%; } .save { display: flex; gap: 8px; margin-top: 8px; } .save > :first-child { flex: 1; min-width: 0; }
   #items .check span:first-of-type { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  #items .price { color: var(--soft); font-size: 14px; font-variant-numeric: tabular-nums; }
+  #items .price, #items .move { font-variant-numeric: tabular-nums; } #items .up { color: var(--ok); } #items .down { color: var(--bad); }
   table { width: 100%; border-collapse: collapse; } th, td { text-align: left; padding: 8px 12px 8px 0; border-top: 1px solid var(--line); vertical-align: top; }
   th { font-weight: 600; font-size: 14px; color: var(--soft); border: 0; } .ok { color: var(--ok); } .bad { color: var(--bad); }
   .scroll { overflow-x: auto; }
-  @media (max-width: 860px) { main { grid-template-columns: minmax(0, 1fr); padding: 14px; } .row { grid-template-columns: 100px 1fr; } .row output { grid-column: 2; } }
+  @media (max-width: 860px) { main { grid-template-columns: minmax(0, 1fr); padding: 14px; } .row { grid-template-columns: 100px 1fr; } .row output { grid-column: 2; } #items .from, #items .move { display: none; } }
+  #times { max-height: 420px; overflow: auto; } #times thead th { position: sticky; top: 0; background: #fff; }
 </style>
 </head>
 <body>
 <header>
   <h1>Ticker control panel</h1>
   <span id="saved" role="status"></span>
+  <button id="apply_all" type="button" hidden>Apply all changes</button>
   <button id="pause" type="button">Pause</button>
   <a href="/ticker" target="_blank">Open ticker</a>
 </header>
 <main>
-  <section><div class="head"><h2>Preview</h2><select id="view" aria-label="Preview shows"><option value="wall">As seen on the wall (left part)</option><option value="laptop">Laptop picture</option></select></div><div id="preview"><iframe src="/ticker" title="Ticker preview" tabindex="-1"></iframe></div>
+  <section data-part="screen"><div class="head"><h2>Preview</h2><select id="view" aria-label="Preview shows"><option value="wall">As seen on the wall (left part)</option><option value="laptop">Laptop picture</option></select></div><div id="preview"><iframe src="/ticker" title="Ticker preview" tabindex="-1"></iframe></div>
+    <p class="hint">Shows your choices at once. The ticker changes when you press Apply.</p>
     <h2 class="later">Screen</h2><div class="buttons" id="screens"></div>
   </section>
 
-  <section>
+  <section data-part="speed">
     <h2>Speed and size</h2>
     <div class="row"><label for="layout">Lines</label><select id="layout"></select></div>
     <div class="row"><label for="cross_seconds">Crossing time</label><input type="range" id="cross_seconds"><output for="cross_seconds"></output></div>
@@ -73,38 +82,72 @@
     <div class="row"><label for="text_size">Text size</label><input type="range" id="text_size"><output for="text_size"></output></div>
     <div class="row"><label for="center">Vertical position</label><input type="range" id="center"><output for="center"></output></div>
     <div class="row"><label for="stretch">Wall stretch</label><input type="range" id="stretch" step="0.1"><output for="stretch"></output></div>
+    <div class="row"><label for="gap">Card spacing</label><input type="range" id="gap" step="10"><output for="gap"></output></div>
+    <div class="row"><label for="logo_size">Logo size</label><input type="range" id="logo_size" step="5"><output for="logo_size"></output></div>
     <div class="row"><label for="font">Font</label><select id="font"></select></div>
+    <div class="row"><label for="direction">Direction</label><select id="direction"></select></div>
+    <label class="check"><input type="checkbox" id="loop"> Repeat (off = run through once, then stop)</label>
   </section>
 
   <div class="stack">
-  <section>
+  <section data-part="look">
     <h2>Look</h2>
     <div class="buttons" id="presets"></div>
     <div class="row"><label for="style">Style</label><select id="style"></select></div>
     <div class="colors" id="colors"></div>
+    <datalist id="swatches"><option value="#3ddc5a"></option><option value="#00e676"></option><option value="#0a7a3d"></option><option value="#ff4136"></option><option value="#cf1f2b"></option><option value="#ff8294"></option><option value="#ffc233"></option><option value="#f58220"></option><option value="#ffffff"></option><option value="#00b8ff"></option><option value="#3b2d84"></option><option value="#000000"></option></datalist>
   </section>
-  <section>
+  <section data-part="details">
     <h2>Details</h2>
     <div class="row"><label for="change_shown">Change shown</label><select id="change_shown"></select></div>
+    <label class="check"><input type="checkbox" id="show_logos"> Show the NSE IX and GIFT NIFTY logos</label>
+    <label class="check"><input type="checkbox" id="show_brand_line"> Show the NSE IX colour line</label>
     <label class="check"><input type="checkbox" id="show_titles"> Show the group name before each group</label>
     <label class="check"><input type="checkbox" id="show_expiry"> Show expiry dates</label>
     <label class="check"><input type="checkbox" id="nearest_expiry_only"> NSE IX: show only the nearest expiry</label>
+    <label class="check"><input type="checkbox" id="grey_old"> Show old prices in grey</label>
+    <div class="row"><label for="refresh_seconds">Read prices every</label><input type="range" id="refresh_seconds"><output for="refresh_seconds"></output></div>
     <div class="buttons" style="margin-top:16px"><button id="reset" type="button">Reset to defaults</button></div>
   </section>
   </div>
 
-  <section>
+  <div class="stack">
+  <section data-part="groups">
     <h2>Groups</h2>
     <ol id="groups"></ol>
   </section>
+  <section data-part="message">
+    <h2>Message</h2>
+    <p class="hint" style="margin:0 0 8px">Pick an occasion, or write your own text.</p>
+    <div class="buttons" id="occasions" style="margin-bottom:12px"></div>
+    <input type="text" id="message" maxlength="200" placeholder="Announcement (empty = none)" aria-label="Message">
+    <div class="row"><label for="message_position">Where to show it</label><select id="message_position"></select></div>
+    <div class="row" id="style_row"><label for="message_style">Design</label><select id="message_style"></select></div>
+    <div class="row" id="icon_row"><label for="message_icon">Decoration</label><select id="message_icon"></select></div>
+    <div class="row" id="every_row"><label for="message_every">Show after every</label><input type="range" id="message_every"><output for="message_every"></output></div>
+    <div class="row" id="message_row"><label for="message_line">Line</label><select id="message_line"></select></div>
+    <div class="row"><label for="message_font">Font</label><select id="message_font"></select></div>
+    <div class="row"><label for="message_size">Size</label><input type="range" id="message_size" step="5"><output for="message_size"></output></div>
+    <div class="row" id="color_row"><label for="message_color">Colour</label><input type="color" id="message_color"></div>
+    <label class="check"><input type="checkbox" id="message_bold"> Bold</label>
+    <label class="check"><input type="checkbox" id="message_animate"> Soft light passing over the message</label>
+  </section>
+  <section>
+    <h2>Saved settings</h2>
+    <div class="save"><select id="profiles" aria-label="Saved settings"></select><button type="button" id="load">Load</button><button type="button" id="forget">Delete</button></div>
+    <div class="save"><input type="text" id="profile_name" maxlength="50" placeholder="Name" aria-label="Name for these settings"><button type="button" id="keep">Save current settings</button></div>
+  </section>
+  </div>
 
 
-  <section class="wide">
-    <h2>Instruments</h2>
+  <section class="wide" data-part="items">
+    <h2>Instruments and their order</h2>
     <div id="tools"><input type="search" id="search" placeholder="Search by name" aria-label="Search instruments">
-      <button type="button" id="all">Show all listed</button><button type="button" id="none">Hide all listed</button></div>
+      <button type="button" id="all">Show all listed</button><button type="button" id="none">Hide all listed</button><button type="button" id="unsort">Order by group</button></div>
     <div id="items"></div>
   </section>
+
+  <section class="wide"><h2>Price times and expiry dates</h2><div class="scroll" id="times"><table><thead><tr><th>Name</th><th>From</th><th>Price</th><th>Change</th><th>Expiry</th><th>Price time</th><th>State</th></tr></thead><tbody id="ages"></tbody></table></div></section>
 
   <section class="wide"><h2>Data feeds</h2><div class="scroll"><table><thead><tr><th>Feed</th><th>Market</th><th>Prices</th><th>Last collected</th><th>State</th></tr></thead><tbody id="feeds"></tbody></table></div></section>
 </main>
@@ -112,58 +155,120 @@
 "use strict";
 const $ = id => document.getElementById(id);
 const SLIDERS = { cross_seconds: v => v + " seconds", band_height: v => v + "% of screen", text_size: v => v + "% of line",
-  center: v => v + "% from top", stretch: v => v === 1 ? "None" : v.toFixed(1) + " times" };
-const CHECKS = ["show_titles", "show_expiry", "nearest_expiry_only"];
+  center: v => v + "% from top", stretch: v => v === 1 ? "None" : v.toFixed(1) + " times",
+  gap: v => v + "% of normal", logo_size: v => v + "% of normal", refresh_seconds: v => v + " seconds", message_size: v => v + "% of normal", message_every: v => v === 1 ? "every price" : v + " prices" };
+const CHECKS = ["show_logos", "show_brand_line", "show_titles", "show_expiry", "nearest_expiry_only", "loop", "grey_old", "message_bold", "message_animate"];
 const CHOICES = { layout: { single: "One line", double: "Two lines" }, style: { led: "LED board", cards: "Cards", plain: "Plain text" }, font: {},
-  change_shown: { both: "Points and %", percent: "Only %", points: "Only points" } };
+  change_shown: { both: "Points and %", percent: "Only %", points: "Only points" },
+  direction: { left: "Right to left", right: "Left to right" }, message_font: {}, message_style: { plain: "Plain (own colour)" }, message_icon: { none: "None", lines: "Lines", logo: "NSE IX logo", both: "NSE IX logo and lines" }, message_line: { top: "Top line", bottom: "Bottom line", both: "Both lines" },
+  message_position: { between: "Scrolls between the prices", scrolling: "Scrolls once a round, after the last price", left: "Stays on the left",
+    center: "Stays in the centre", right: "Stays on the right", full: "Fills the whole ticker (hides the prices)" } };
+/* what each section's Apply button sends */
+const PARTS = {
+  screen: ["stretch", "center", "band_height", "cross_seconds", "layout"],
+  speed: ["layout", "cross_seconds", "band_height", "text_size", "center", "stretch", "gap", "logo_size", "font", "direction", "loop"],
+  look: ["style", "colors", "text_size"],
+  details: ["change_shown", "show_logos", "show_brand_line", "show_titles", "show_expiry", "nearest_expiry_only", "grey_old", "refresh_seconds"],
+  groups: ["groups", "order"],
+  items: ["hidden", "order"],
+  message: ["message", "message_position", "message_every", "message_line", "message_font", "message_size", "message_color", "message_bold", "message_style", "message_icon", "message_animate"] };
 const COLORS = { background: "Band", text: "Text", card: "Card", card_text: "Card text", up: "Rise", down: "Fall", surround: "Rest of screen" };
 const FEEDS = { nse_indices: "NSE indices", nse_stocks: "NSE stocks", nseix: "NSE IX contracts" };
-let look = null, config = null, prices = null, timer, unsaved = false;
+let look = null, config = null, prices = null, profiles = {}, dragged = null, live = null, sending = false;      // look = the choices on this page, live = what the ticker has
 
 const el = (tag, text, props = {}) => Object.assign(document.createElement(tag), text === undefined ? {} : { textContent: text }, props);
 const key = i => [i.source, i.category, i.symbol].join("|");
 
-/* ---------- saving: every change is sent at once ---------- */
+/* ---------- applying: choices go to the preview at once, to the ticker with an Apply button ---------- */
 function say(text, bad) { $("saved").textContent = text; $("saved").className = bad ? "bad" : ""; }
 async function post(url, body) {
   const r = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
   const j = await r.json();
   if (!r.ok) throw new Error(j.error);
+  profiles = j.profiles;
   return j.display;
 }
+const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+const open = keys => keys.filter(k => !same(look[k], live[k]));            // chosen, but not applied yet
 function changed() {
-  unsaved = true;
-  say("Saving");
-  clearTimeout(timer);
-  timer = setTimeout(async () => {
-    try { await post("/api/display", look); unsaved = false; say("Saved"); }
-    catch (e) { say(e instanceof TypeError ? "Not saved: the ticker program is not running" : "Not saved: " + e.message, true); }
-  }, 250);
+  for (const [part, keys] of Object.entries(PARTS)) {
+    const waiting = open(keys).length > 0, box = document.querySelector(`[data-part=${part}] .apply`);
+    for (const b of box.querySelectorAll("button")) b.disabled = !waiting;
+    if (waiting) box.lastChild.textContent = "Not applied yet"; else if (box.lastChild.textContent === "Not applied yet") box.lastChild.textContent = "";
+  }
+  $("apply_all").hidden = !open(Object.keys(look)).length;
+  try { $("preview").firstChild.contentWindow.showDraft?.(look); } catch { /* the preview is still loading */ }
 }
+/* the ticker's settings are now "next"; choices that were not applied stay on this page */
+function settle(next, drop = []) {
+  const keep = live ? open(Object.keys(look)).filter(k => !drop.includes(k)) : [];
+  look = { ...structuredClone(next), ...Object.fromEntries(keep.map(k => [k, look[k]])) };
+  live = next;
+  drawControls(); drawItems(); changed();
+}
+async function send(values, done, box) {
+  if (sending) return;
+  sending = true;
+  const sent = structuredClone(values);
+  try {
+    const next = await post("/api/display", { ...live, ...sent });
+    settle(next, Object.keys(sent).filter(k => same(look[k], sent[k])));
+    say(done);
+    if (box) { box.lastChild.textContent = "Applied"; setTimeout(() => { if (box.lastChild.textContent === "Applied") box.lastChild.textContent = ""; }, 4000); }
+  } catch (e) { say(e instanceof TypeError ? "Not applied: the ticker program is not running" : "Not applied: " + e.message, true); }
+  sending = false;
+}
+const pick = keys => Object.fromEntries(keys.map(k => [k, look[k]]));
+for (const [part, keys] of Object.entries(PARTS)) {
+  const box = el("div", undefined, { className: "apply" });
+  box.append(el("button", "Apply", { type: "button", className: "go", disabled: true, onclick() { send(pick(keys), "Applied", box); } }),
+    el("button", "Undo", { type: "button", disabled: true, onclick() { for (const k of keys) look[k] = structuredClone(live[k]); drawControls(); drawItems(); changed(); } }),
+    el("span", "", { role: "status" }));
+  document.querySelector(`[data-part=${part}]`).append(box);
+}
+$("apply_all").onclick = () => send(look, "Applied");
 
 /* ---------- drawing the controls ---------- */
 function drawControls() {
   for (const [id, words] of Object.entries(SLIDERS)) {
+    if (!config.limits[id]) { say("Restart the ticker program to use the new settings", true); continue; }
     [$(id).min, $(id).max] = config.limits[id];
     $(id).value = look[id];
     document.querySelector(`output[for=${id}]`).textContent = words(look[id]);
   }
   for (const id in CHOICES) {
     if (!config.choices[id]) continue;                 // older program still running
-    $(id).replaceChildren(...config.choices[id].map(v => el("option", CHOICES[id][v] ?? v, { value: v })));
+    const words = v => CHOICES[id][v] ?? (id === "message_style" ? config.message_styles[v].name : v);
+    $(id).replaceChildren(...config.choices[id].map(v => el("option", words(v), { value: v })));
     $(id).value = look[id];
   }
   for (const id of CHECKS) $(id).checked = look[id];
-  $("pause").textContent = look.paused ? "Play" : "Pause";
+  for (const id of ["message", "message_color"]) if ($(id).value !== look[id]) $(id).value = look[id];
+  showRows();
+  const year = new Date(Date.now() + 7 * 864e5).getFullYear();
+  $("occasions").replaceChildren(...Object.entries(config.occasions ?? {}).map(([name, o]) =>
+    el("button", name, { type: "button", onclick() { Object.assign(look, o, { message: o.message.replace("{year}", year) }); drawControls(); changed(); } })));
+  $("pause").textContent = live.paused ? "Play" : "Pause";
+  drawProfiles();
   $("presets").replaceChildren(...Object.entries(config.presets).map(([name, p]) =>
     el("button", name, { type: "button", onclick() { Object.assign(look, structuredClone(p)); drawControls(); changed(); } })));
   drawScreens();
-  $("colors").replaceChildren(...Object.entries(COLORS).map(([id, name]) => {
-    const l = el("label", name);
-    l.append(el("input", undefined, { type: "color", value: look.colors[id], oninput() { look.colors[id] = this.value; changed(); } }));
+  if (!$("colors").childElementCount) $("colors").append(...Object.entries(COLORS).map(([id, name]) => {
+    const l = el("label", name), c = el("input", undefined, { type: "color", id: "color_" + id, oninput() { look.colors[id] = this.value; changed(); } });
+    c.setAttribute("list", "swatches");
+    l.append(c);
     return l;
   }));
+  for (const id in COLORS) $("color_" + id).value = look.colors[id];
   drawGroups(); fit();
+}
+
+function showRows() {
+  const scrolls = ["between", "scrolling"].includes(look.message_position);
+  $("message_row").hidden = look.layout !== "double" || !scrolls;
+  $("every_row").hidden = look.message_position !== "between";
+  $("color_row").hidden = (look.message_style ?? "plain") !== "plain";
+  $("style_row").hidden = $("icon_row").hidden = !config.message_styles;                    // older program still running
 }
 
 function drawScreens() {
@@ -191,7 +296,7 @@ function drawGroups(focus) {
     }
     for (const [step, sign, word] of [[-1, "↑", "up"], [1, "↓", "down"]]) {
       const b = el("button", sign, { type: "button", id: `move-${g.id}-${word}`, title: "Move " + word, disabled: !look.groups[n + step],
-        onclick() { look.groups.splice(n + step, 0, look.groups.splice(n, 1)[0]); drawGroups(b.id); drawItems(); changed(); } });
+        onclick() { look.groups.splice(n + step, 0, look.groups.splice(n, 1)[0]); if (look.order.length) look.order = sequence(true).map(x => x.k); drawGroups(b.id); drawItems(); changed(); } });
       b.setAttribute("aria-label", `Move ${group.title} ${word}`);
       li.append(b);
     }
@@ -200,30 +305,61 @@ function drawGroups(focus) {
   if (focus) $(focus).focus();
 }
 
-/* one tick per symbol: hiding NIFTY futures hides every expiry, and stays hidden when a contract expires */
-function listed(g) {
-  const seen = new Map(), find = $("search").value.trim().toLowerCase();
-  for (const i of inGroup(g)) if (!seen.has(key(i)) && (i.name + " " + i.symbol).toLowerCase().includes(find)) seen.set(key(i), i);
-  return seen;
+function drawProfiles(chosen = $("profiles").value) {
+  const names = Object.keys(profiles);
+  $("profiles").replaceChildren(...(names.length ? names.map(n => el("option", n, { value: n })) : [el("option", "None saved yet", { value: "" })]));
+  if (names.includes(chosen)) $("profiles").value = chosen;
+  $("load").disabled = $("forget").disabled = !names.length;
+}
+
+/* One line per symbol, in the ticker's order: hiding NIFTY futures hides every expiry, and stays hidden when a contract expires.
+   byGroup = the groups stay together, with the own order inside each of them. */
+function sequence(byGroup) {
+  const seen = new Map(), rank = new Map(look.order.map((k, n) => [k, n]));
+  look.groups.forEach(({ id }, n) => {
+    const group = config.groups.find(c => c.id === id);
+    for (const i of inGroup(group)) if (!seen.has(key(i))) seen.set(key(i), { k: key(i), i, group, n, at: rank.get(key(i)) ?? 1e9 });
+  });
+  return [...seen.values()].sort((a, b) => (byGroup ? a.n - b.n : 0) || a.at - b.at);
+}
+function visible() {
+  const find = $("search").value.trim().toLowerCase();
+  return sequence().filter(({ i }) => (i.name + " " + i.symbol).toLowerCase().includes(find));
+}
+/* put k where the instrument "to" is now */
+function moveTo(k, to) {
+  const keys = sequence().map(x => x.k), at = keys.indexOf(to);
+  if (k === to || at < 0) return;
+  keys.splice(keys.indexOf(k), 1);
+  keys.splice(at, 0, k);
+  look.order = keys;
+  drawItems(); changed();
 }
 function drawItems() {
-  const box = $("items"), out = [], active = document.activeElement?.dataset?.key;
-  for (const { id } of look.groups) {
-    const g = config.groups.find(c => c.id === id), items = listed(g);
-    if (!items.size) continue;
-    const ul = el("ul");
-    for (const [k, i] of items) {
-      const li = el("li"), label = el("label", undefined, { className: "check" }), c = el("input", undefined, { type: "checkbox", checked: !look.hidden.includes(k) });
-      c.dataset.key = k;
-      c.onchange = () => { setHidden([k], !c.checked); changed(); };
-      label.append(c, el("span", i.name, { title: i.symbol }),
-        el("span", i.ltp === null ? "No price" : i.ltp.toLocaleString("en-IN", { minimumFractionDigits: 2 }), { className: "price" }));
-      li.append(label); ul.append(li);
+  if (dragged) return;
+  const box = $("items"), active = document.activeElement?.id, scroll = box.scrollTop, list = visible(), ul = el("ul");
+  const money = v => v.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  list.forEach(({ k, i, group }, n) => {
+    const li = el("li", undefined, { draggable: true }), label = el("label", undefined, { className: "check" });
+    label.append(el("input", undefined, { type: "checkbox", id: "show " + k, checked: !look.hidden.includes(k), onchange() { setHidden([k], !this.checked); changed(); } }),
+      el("span", i.name, { title: i.symbol }));
+    li.append(label, el("span", group.title, { className: "from" }), el("span", i.ltp === null ? "No price" : money(i.ltp), { className: "price" }),
+      el("span", i.pct_change === null ? "" : (i.pct_change > 0 ? "+" : "") + money(i.pct_change) + "%", { className: "move " + (i.pct_change > 0 ? "up" : i.pct_change < 0 ? "down" : "") }));
+    for (const [step, sign, word] of [[-1, "↑", "up"], [1, "↓", "down"]]) {
+      const b = el("button", sign, { type: "button", id: word + " " + k, title: "Move " + word, disabled: !list[n + step], onclick() { moveTo(k, list[n + step].k); } });
+      b.setAttribute("aria-label", `Move ${i.name} ${word}`);
+      li.append(b);
     }
-    out.push(el("h3", g.title), ul);
-  }
-  box.replaceChildren(...(out.length ? out : [el("p", prices?.items.length ? "No instrument matches this search." : "No prices collected yet.")]));
-  if (active) [...box.querySelectorAll("input")].find(c => c.dataset.key === active)?.focus();
+    li.ondragstart = e => { dragged = k; e.dataTransfer.setData("text/plain", i.name); };
+    li.ondragover = e => { if (dragged) { e.preventDefault(); li.className = "over"; } };
+    li.ondragleave = () => { li.className = ""; };
+    li.ondrop = e => { e.preventDefault(); const from = dragged; dragged = null; if (from) moveTo(from, k); };
+    li.ondragend = () => { dragged = null; drawItems(); };
+    ul.append(li);
+  });
+  box.replaceChildren(list.length ? ul : el("p", prices?.items.length ? "No instrument matches this search." : "No prices collected yet."));
+  box.scrollTop = scroll;
+  if (active && box.querySelector("#" + CSS.escape(active))) $(active).focus({ preventScroll: true });
 }
 function setHidden(keys, hide) {
   const s = new Set(look.hidden);
@@ -231,7 +367,7 @@ function setHidden(keys, hide) {
   look.hidden = [...s];
 }
 function setListed(hide) {
-  setHidden(config.groups.flatMap(g => [...listed(g).keys()]), hide);
+  setHidden(visible().map(x => x.k), hide);
   drawItems(); changed();
 }
 
@@ -246,21 +382,53 @@ function drawFeeds() {
   }));
 }
 
+const STATES = { live: "Live", stale: "Old price (grey on the ticker)", closed: "Market closed, last price", settlement: "Settlement price, not live", no_price: "No price" };
+function drawTimes() {
+  const late = Date.now() - Date.parse(prices.generated_at) > config.stale_after_minutes * 60000;
+  const num = v => v === null ? "" : v.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const date = iso => new Date(iso).toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" });
+  $("ages").replaceChildren(...look.groups.filter(g => g.on).flatMap(({ id }) => {
+    const g = config.groups.find(c => c.id === id);
+    return inGroup(g).map(i => {
+      const state = late && i.status === "live" ? "stale" : i.status, at = i.exchange_time || i.fetched_at, tr = el("tr");
+      tr.append(el("td", i.name), el("td", i.source === "nseix" ? "NSE IX" : "NSE"), el("td", num(i.ltp)),
+        el("td", i.change === null ? "" : `${i.change > 0 ? "+" : ""}${num(i.change)} (${i.pct_change > 0 ? "+" : ""}${num(i.pct_change)}%)`),
+        el("td", i.expiry ? date(i.expiry + "T00:00:00") : ""),
+        el("td", i.ltp === null ? "" : date(at) + (state === "settlement" ? "" : ", " + at.slice(11, 19))),
+        el("td", STATES[state] ?? state, { className: state === "stale" ? "bad" : state === "live" ? "ok" : "" }));
+      return tr;
+    });
+  }));
+}
+
 /* ---------- events ---------- */
 for (const [id, words] of Object.entries(SLIDERS)) $(id).oninput = function () {
   look[id] = Number(this.value); document.querySelector(`output[for=${id}]`).textContent = words(look[id]); drawScreens(); fit(); changed();
 };
-for (const id in CHOICES) $(id).onchange = function () { look[id] = this.value; drawScreens(); drawGroups(); changed(); };
+for (const id in CHOICES) $(id).onchange = function () { look[id] = this.value; showRows(); drawScreens(); drawGroups(); changed(); };
 $("view").onchange = () => fit();
 for (const id of CHECKS) $(id).onchange = function () { look[id] = this.checked; changed(); };
-$("pause").onclick = () => { look.paused = !look.paused; $("pause").textContent = look.paused ? "Play" : "Pause"; changed(); };
+for (const id of ["message", "message_color"]) $(id).oninput = function () { look[id] = this.value; changed(); };
+async function profile(name, settings, done) {
+  try { await post("/api/profiles", { name, settings }); drawProfiles(settings ? name : undefined); say(done); return true; }
+  catch (e) { say(e instanceof TypeError ? "Not saved: the ticker program is not running" : "Not saved: " + e.message, true); }
+}
+$("keep").onclick = async () => {
+  const name = $("profile_name").value.trim();
+  if (!name) return $("profile_name").focus();
+  if (Object.hasOwn(profiles, name) && !confirm(`Replace the saved settings "${name}"?`)) return;
+  if (await profile(name, look, "Saved as " + name)) $("profile_name").value = "";
+};
+$("load").onclick = async () => { const name = $("profiles").value; Object.assign(look, structuredClone(profiles[name]), { paused: live.paused }); await send(look, "Loaded " + name); };
+$("forget").onclick = () => { const name = $("profiles").value; if (confirm(`Delete the saved settings "${name}"?`)) profile(name, null, "Deleted"); };
+$("unsort").onclick = () => { look.order = []; drawItems(); changed(); };
+$("pause").onclick = () => send({ paused: !live.paused }, live.paused ? "Playing" : "Paused");
 $("search").oninput = drawItems;
 $("all").onclick = () => setListed(false);
 $("none").onclick = () => setListed(true);
 $("reset").onclick = async () => {
   if (!confirm("Reset speed, size, colours, groups and hidden instruments to the defaults?")) return;
-  clearTimeout(timer);
-  try { look = await post("/api/display/reset", {}); unsaved = false; drawControls(); drawItems(); say("Saved"); }
+  try { const next = await post("/api/display/reset", {}); settle(next, Object.keys(look)); say("Reset"); }
   catch { say("Not reset: the ticker program is not running", true); }
 };
 /* On the wall the picture is pulled sideways: the preview does the same and shows the left part of the wall. */
@@ -271,23 +439,25 @@ function fit() {
 }
 /* Settings may have been changed elsewhere (arrow keys on the ticker, a restart): read them again on coming back here. */
 async function reread() {
-  if (!look || unsaved || document.hidden) return;
+  if (!look || sending || document.hidden) return;
   try {
     const r = await (await fetch("/api/display")).json();
-    if (!unsaved && JSON.stringify(r) !== JSON.stringify({ display: look, config })) { config = r.config; look = r.display; drawControls(); drawItems(); }
+    if (config.version !== r.config.version) return location.reload();                // the program was updated
+    if (!sending && !same([r.display, r.config, r.profiles], [live, config, profiles])) { config = r.config; profiles = r.profiles; settle(r.display); }
   } catch { /* readPrices reports it */ }
 }
 addEventListener("focus", reread);
 addEventListener("visibilitychange", reread);
+$("preview").firstChild.addEventListener("load", () => { if (look) changed(); });
 new ResizeObserver(fit).observe($("preview"));
 
 async function readPrices() {
   try {
     const r = await fetch("/api/prices");
     if (r.ok) { prices = await r.json(); drawItems(); drawGroupsQuietly(); }
-    if (!unsaved && $("saved").className === "bad") say("");
+    if ($("saved").textContent === "The ticker program is not running") say("");
   } catch { say("The ticker program is not running", true); }
-  if (prices) drawFeeds();
+  if (prices) { drawFeeds(); drawTimes(); }
   setTimeout(readPrices, prices ? config.prices_check_seconds * 1000 : 2000);
 }
 function drawGroupsQuietly() { if (!$("groups").contains(document.activeElement)) drawGroups(); }
@@ -295,9 +465,9 @@ function drawGroupsQuietly() { if (!$("groups").contains(document.activeElement)
 (async function begin() {
   try {
     const r = await (await fetch("/api/display")).json();
-    config = r.config; look = r.display;
+    config = r.config; profiles = r.profiles; look = r.display; live = structuredClone(look);
   } catch { say("The ticker program is not running", true); return setTimeout(begin, 2000); }
-  drawControls(); drawItems(); readPrices();
+  drawControls(); drawItems(); changed(); readPrices();
 })();
 </script>
 </body>

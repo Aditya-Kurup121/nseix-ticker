@@ -17,26 +17,47 @@ paused = false
 style = "led"                          # led (black LED board, two rows per price) / cards (Vritaant's design) / plain
 layout = "single"                      # single / double = one or two lines
 stretch = 1                          # how many times the wall stretches the laptop picture sideways; 1 = normal screen
-                                       # (5.6 = 10752 px wall / 1920 px laptop picture; from Vritaant's design, to be confirmed)
+                                       # (the office wall's value is below, under [screens])
 center = 50                            # height of the ticker's middle, in % of the screen from the top
 band_height = 14                       # % of the screen height, all lines together
 text_size = 42                         # % of one line's height
 cross_seconds = 14                     # time one price needs to cross the screen (smaller = faster)
 font = "Arial"
-show_titles = true                     # "NSE STOCKS" etc. before each group
-show_expiry = true
+show_titles = false                    # "NSE STOCKS" etc. before each group
+show_logos = true                      # NSE IX and GIFT NIFTY logos between the prices
+show_brand_line = true                 # thin line in NSE IX colours along the bottom
+show_expiry = false                    # expiry dates are on the control panel
 change_shown = "both"                  # both = +3.60 (+0.01%) / percent = +0.01% / points = +3.60
-nearest_expiry_only = false            # NSE IX: only the nearest contract of each index / stock
+nearest_expiry_only = true             # NSE IX: only the nearest contract of each index / stock
+grey_old = true                        # prices older than stale_after_minutes turn grey; false = they keep their colours
+direction = "left"                     # left = right to left / right = left to right
+loop = true                            # false = run through the list once, then stop
+gap = 100                              # space between the cards, % of normal
+logo_size = 100                        # % of normal
+refresh_seconds = 10                   # how often the ticker reads the collected prices (they are collected once a minute)
 hidden = []
+order = []                             # own order of the instruments; [] = the order of the groups
+message = ""                           # announcement on the ticker; "" = none
+message_font = "Segoe UI"
+message_color = "#ffffff"              # only for the style "plain"
+message_style = "nseix"               # plain, or one of [message_styles] below
+message_icon = "both"                  # none / lines (fine lines on both sides) / logo (NSE IX logo before the text) / both
+message_animate = true                 # a soft light passes over the message now and then
+message_size = 100                     # % of normal
+message_bold = true
+message_position = "between"           # between (after every message_every prices) / scrolling (once, after the last price) /
+                                       # left / center / right (stays there) / full (instead of the prices)
+message_every = 3
+message_line = "both"                  # with two lines: top / bottom / both
 
 [defaults.colors]
 background = "#000000"
-text = "#ffc233"                       # group names, and prices in the plain style
+text = "#ffc233"                       # prices, and group names
 card = "#1d222c"
 card_text = "#ffffff"
 up = "#3ddc5a"
 down = "#ff4136"
-surround = "#000000"                   # rest of the screen
+surround = "#000000"
 
 [limits]                               # lowest and highest value the control panel allows
 stretch = [1, 8]
@@ -44,18 +65,155 @@ center = [0, 100]
 band_height = [5, 100]
 text_size = [10, 70]
 cross_seconds = [6, 120]
+gap = [0, 400]
+logo_size = [40, 140]
+refresh_seconds = [2, 60]
+message_size = [10, 190]
+message_every = [1, 30]
 
 [choices]
 style = ["led", "cards", "plain"]
 layout = ["single", "double"]
 change_shown = ["both", "percent", "points"]
+direction = ["left", "right"]
+message_font = ["Arial", "Verdana", "Segoe UI", "Georgia", "Courier New", "Impact"]
+message_position = ["between", "scrolling", "left", "center", "right", "full"]
+message_line = ["top", "bottom", "both"]
+message_style = ["nseix", "plain", "charcoal", "ivory", "purple", "wine", "green", "tricolour"]
+message_icon = ["none", "lines", "logo", "both"]
 font = ["Arial", "Verdana", "Segoe UI", "Tahoma", "Georgia"]
 
+# ---------- Message designs: text, plate, and the fine lines on the left and right ----------
+[message_styles.nseix]                 # logo on white, stripes in the logo's colours, white letters on NSE IX purple
+name = "NSE IX brand"
+text = "#ffffff"
+background = "#3f2f96"
+left = "#f58220"
+right = "#f58220"
+logo_background = "#ffffff"
+stripes = ["#e41e26", "#f58220", "#fdb913"]
+
+[message_styles.charcoal]
+name = "Charcoal and gold"
+text = "#ecd9a4"
+background = "#14161b"
+left = "#b8964e"
+right = "#b8964e"
+
+[message_styles.ivory]
+name = "Charcoal and white"
+text = "#f4f1ea"
+background = "#14161b"
+left = "#8f96a3"
+right = "#8f96a3"
+
+[message_styles.purple]
+name = "NSE IX purple"
+text = "#ffffff"
+background = "#241b52"
+left = "#f58220"
+right = "#f58220"
+
+[message_styles.wine]
+name = "Wine and gold"
+text = "#f0dcae"
+background = "#3a0f1a"
+left = "#c39a55"
+right = "#c39a55"
+
+[message_styles.green]
+name = "Deep green and gold"
+text = "#f0e4c0"
+background = "#0d2b22"
+left = "#b8964e"
+right = "#b8964e"
+
+[message_styles.tricolour]
+name = "Tricolour accents"
+text = "#ffffff"
+background = "#14161b"
+left = "#ff9933"
+right = "#2fa84f"
+
+# ---------- Occasion buttons under Message; {year} = the year one week from now ----------
+[occasions."New Year"]
+message = "Wishing you a Happy New Year {year}"
+message_style = "nseix"
+message_icon = "both"
+message_font = "Segoe UI"
+
+[occasions."Uttarayan"]
+message = "Wishing you a Happy Uttarayan"
+message_style = "nseix"
+message_icon = "both"
+message_font = "Segoe UI"
+
+[occasions."Republic Day"]
+message = "Happy Republic Day"
+message_style = "nseix"
+message_icon = "both"
+message_font = "Segoe UI"
+
+[occasions."Holi"]
+message = "Wishing you a Happy Holi"
+message_style = "nseix"
+message_icon = "both"
+message_font = "Segoe UI"
+
+[occasions."Eid"]
+message = "Eid Mubarak"
+message_style = "nseix"
+message_icon = "both"
+message_font = "Segoe UI"
+
+[occasions."Independence Day"]
+message = "Happy Independence Day"
+message_style = "nseix"
+message_icon = "both"
+message_font = "Segoe UI"
+
+[occasions."Navratri"]
+message = "Wishing you a Happy Navratri"
+message_style = "nseix"
+message_icon = "both"
+message_font = "Segoe UI"
+
+[occasions."Diwali"]
+message = "Wishing you a Happy and Prosperous Diwali"
+message_style = "nseix"
+message_icon = "both"
+message_font = "Segoe UI"
+
+[occasions."Christmas"]
+message = "Wishing you a Merry Christmas"
+message_style = "nseix"
+message_icon = "both"
+message_font = "Segoe UI"
+
+[occasions."Birthday"]
+message = "Wishing you a very Happy Birthday"
+message_style = "nseix"
+message_icon = "both"
+message_font = "Segoe UI"
+
+[occasions."Congratulations"]
+message = "Congratulations to the team"
+message_style = "nseix"
+message_icon = "both"
+message_font = "Segoe UI"
+
+[occasions."Welcome"]
+message = "Welcome to NSE International Exchange"
+message_style = "nseix"
+message_icon = "both"
+message_font = "Segoe UI"
+
 # ---------- Buttons on the control panel: each one sets these values together ----------
+# Measured on a photo of the wall: it shows about 51% to 71% of the picture's height and stretches it about 4.7 times.
 [screens."Office wall"]
-stretch = 5.6
-center = 50
-band_height = 14
+stretch = 4.7
+center = 61
+band_height = 19
 cross_seconds = 33
 layout = "single"
 
@@ -65,6 +223,18 @@ center = 50
 band_height = 14
 cross_seconds = 14
 layout = "single"
+
+[presets."White board"]
+style = "led"
+text_size = 42
+[presets."White board".colors]
+background = "#ffffff"
+text = "#16161d"
+card = "#eceef4"
+card_text = "#2f2475"
+up = "#0a7a3d"
+down = "#cf1f2b"
+surround = "#ffffff"
 
 [presets."LED board"]
 style = "led"
@@ -77,6 +247,18 @@ card_text = "#ffffff"
 up = "#3ddc5a"
 down = "#ff4136"
 surround = "#000000"
+
+[presets."Light"]
+style = "led"
+text_size = 42
+[presets."Light".colors]
+background = "#e7edf6"
+text = "#14223b"
+card = "#ffffff"
+card_text = "#14223b"
+up = "#006b46"
+down = "#b4233c"
+surround = "#e7edf6"
 
 [presets."Navy cards"]
 text_size = 26
@@ -113,6 +295,26 @@ card_text = "#f4f3fa"
 up = "#3ddc84"
 down = "#ff7b7b"
 surround = "#000000"
+
+# ---------- Branding ----------
+# Logos shown between the prices. Pictures are in web/logos, without a background: "file" for dark looks (white letters), "light" for light looks. A missing picture is replaced by its text.
+[logos.nseix]
+file = "nseix.png"
+light = "nseix_light.png"
+text = "NSE IX"
+
+[logos.gift_nifty]
+file = "gift_nifty.png"
+light = "gift_nifty_light.png"
+text = "GIFT NIFTY"
+
+[logos_between]                        # these logos take turns; the round starts with the first one
+every = 2                              # one after this many prices
+order = ["nseix", "gift_nifty"]
+
+[brand_line]                           # thin line in NSE IX colours along the bottom of the ticker
+colors = ["#5c4abe", "#e41e26", "#f58220", "#fdb913"]
+height = 5                             # % of the ticker's height
 
 # ---------- Groups, in their starting order. categories = [] means everything from that feed.
 # line = 1 (upper) or 2 (lower) when two lines are shown ----------
