@@ -32,7 +32,7 @@ class ServerTest(unittest.TestCase):
 
     def test_panel_and_ticker_aliases(self):
         for route, alias, marker in (("/control", "/index.html", "tickerSettings"),
-                                     ("/ticker", "/display.html", "cycle-logo")):
+                                     ("/ticker", "/display.html", "pair-logo|")):
             page = requests.get(self.url + route, timeout=5)
             self.assertIn(marker, page.text)
             self.assertEqual(page.content, requests.get(self.url + alias, timeout=5).content)

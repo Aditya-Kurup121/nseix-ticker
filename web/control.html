@@ -258,10 +258,10 @@ function showOrder(){
  if(rows[id].checked)line.textContent=++n+(state.layout==='double'?' \u00b7 L'+(n<=half?1:2):'')
  const price=document.createElement('span')
  price.title=stocks[id][4]||'No quote'
- price.textContent=stocks[id][1]?.toFixed(2)??'?'
+ price.textContent=stocks[id][1]?.toFixed(2)??'Pending'
  const change=document.createElement('strong')
  const diff=stocks[id][2]
- change.textContent=diff===null?'?':(diff>0?'+':'')+diff.toFixed(2)+'%'
+ change.textContent=diff===null?'\u2014':(diff>0?'+':'')+diff.toFixed(2)+'%'
  change.style.color=diff===null?'#64748b':diff>0?'#08765a':'#c83146'
  row.append(rows[id],name,price,change,line)
  for(const delta of [-1,1]){

@@ -45,7 +45,7 @@ symbols = [
 ]
 
 # ---------- Stocks: the scrolling ribbon on the nseindia.in home page (list of 30-Dec-2026) ----------
-# When the ribbon changes, change this list. One request is sent per first letter, not per stock.
+# WIPRO is also selected for Ticker Control. One request is sent per first letter, not per stock.
 [stocks]
 enabled = true
 tool = "cm_get_equity_stocks"
@@ -61,5 +61,5 @@ symbols = [
   "HDFCBANK", "HDFCLIFE", "HINDALCO", "HINDUNILVR", "ICICIBANK", "INDIGO", "INFY", "ITC", "JIOFIN", "JSWSTEEL",
   "KOTAKBANK", "LT", "M&M", "MARUTI", "MAXHEALTH", "NESTLEIND", "NTPC", "ONGC", "POWERGRID", "RELIANCE",
   "SBILIFE", "SBIN", "SHRIRAMFIN", "SUNPHARMA", "TATACONSUM", "TATASTEEL", "TCS", "TECHM", "TITAN", "TMPV",
-  "TRENT", "ULTRACEMCO",
+  "TRENT", "ULTRACEMCO", "WIPRO",
 ]

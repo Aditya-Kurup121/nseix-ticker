@@ -35,8 +35,6 @@
   .led .small { margin-left: .25em; font-weight: 400; color: #b9c0cc; opacity: 1; }
 
   .led .title b { border: 0; background: var(--text); color: var(--background); font-size: 1em; padding: .24em .3em; }
-  .led .old { opacity: 1; } .led .old > :nth-child(n+2) { color: #a3a9b5; }
-  .old { opacity: .65; } .old .up, .old .down { color: inherit; }
   #ruler { position: fixed; inset: 0; pointer-events: none; color: #ffe14d; font: 700 16px Arial, sans-serif; }
   #ruler div { position: absolute; left: 0; right: 0; border-top: 2px solid; display: flex; justify-content: space-between; padding: 0 8px; }
   #ruler span { background: #101c38; padding: 0 4px; }
@@ -108,10 +106,24 @@ function makeLists() {
     lists[0]=all.slice(0,split)
     lists[1]=all.slice(split)
   }
-  // One separator for the entire selection, even when it spans two rows.
-  const lastRow=lists.findLast(line=>line.some(item=>!item.title && !item.announcement))
-  if(lastRow)lastRow.push({id:'cycle-logo',cycleLogo:true})
-  return lists
+  return lists.map(withLogoPairs)
+}
+
+// Complete an odd pair across the loop boundary without changing stock order.
+function withLogoPairs(line){
+  const isTile=item=>!item.title && !item.announcement
+  const repeat=look.loop!==false && line.filter(isTile).length%2===1
+  const sequence=[]
+  let count=0
+  for(let pass=0;pass<(repeat?2:1);pass++){
+    for(const item of line){
+      sequence.push(pass?{...item,id:'repeat|'+item.id}:item)
+      if(isTile(item) && ++count%2===0){
+        sequence.push({id:'pair-logo|'+count,cycleLogo:true})
+      }
+    }
+  }
+  return sequence
 }
 
 function styleMessage(node){
@@ -135,8 +147,8 @@ function draw(i) {
     return t;
   }
   const way = i.change > 0 ? "up" : i.change < 0 ? "down" : "";
-  const e = el("item" + (i.status === "stale" ? " old" : ""));
-  if (way && i.status !== "stale") e.style.setProperty("--way", `var(--${way})`);
+  const e = el("item");
+  if (way) e.style.setProperty("--way", `var(--${way})`);
   const about = [];
   if (i.expiry && look.show_expiry) about.push(day(i.expiry));
   if (i.strike) about.push(i.strike.toLocaleString("en-IN") + " " + (i.option_type || ""));
