@@ -1,11 +1,11 @@
 # ============================================================
-# Ticker page + control panel. [defaults] is the starting look; changes made on the control panel are saved in
-# data/display.json and win over it ("Reset to defaults" on the panel goes back to this file).
+# Ticker page + control panel. [defaults] is the starting look; browser preferences are saved in
+# local storage. The API reads server defaults from data/display.json when present.
 # ============================================================
 
 [server]
 host = "127.0.0.1"                     # only this computer can open the pages
-port = 8790                            # 8770 is used by the client MIS dashboard
+port = 8765                            # 8770 is used by the client MIS dashboard
 open_pages = ["/control", "/ticker"]   # opened in the browser at start
 
 [page]

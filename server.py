@@ -14,7 +14,8 @@ from common import config
 from common.display import Display
 
 log = logging.getLogger(__name__)
-PAGES = {"/": "control.html", "/control": "control.html", "/ticker": "ticker.html"}
+PAGES = {"/": "control.html", "/control": "control.html", "/ticker": "ticker.html",
+         "/index.html": "control.html", "/display.html": "ticker.html"}
 MAX_BODY = 1_000_000
 
 

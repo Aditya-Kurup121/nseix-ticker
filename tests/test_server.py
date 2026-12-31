@@ -30,6 +30,13 @@ class ServerTest(unittest.TestCase):
     def look(self):
         return requests.get(self.url + "/api/display", timeout=5).json()["display"]
 
+    def test_panel_and_ticker_aliases(self):
+        for route, alias, marker in (("/control", "/index.html", "tickerSettings"),
+                                     ("/ticker", "/display.html", "cycle-logo")):
+            page = requests.get(self.url + route, timeout=5)
+            self.assertIn(marker, page.text)
+            self.assertEqual(page.content, requests.get(self.url + alias, timeout=5).content)
+
     def test_pages_and_prices(self):
         for page in ("/ticker", "/control"):
             self.assertEqual(requests.get(self.url + page, timeout=5).status_code, 200)
