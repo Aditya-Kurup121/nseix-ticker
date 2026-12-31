@@ -1,0 +1,84 @@
+# ============================================================
+# NSE IX contracts from nseix.com
+# ============================================================
+
+[hours]                                # same hours as market-data-scraper/config/nseix.toml
+weekdays = [0, 1, 2, 3, 4]             # day the session STARTS (Friday's Session 2 ends on Saturday 02:45)
+after_close_minutes = 5
+# From nseix.com > Markets > Trading > Trading Holidays (checked 30-Dec-2026). Add 2028 at the end of 2027.
+holidays = [
+  "2027-01-26",                        # Republic Day
+  "2027-08-15",                        # Independence Day (Sunday)
+  "2027-10-02",                        # Mahatma Gandhi Jayanti (Saturday)
+  "2027-10-29",                        # Diwali Laxmi Pujan
+]
+# Days with other hours than usual, e.g. Diwali Muhurat trading (29-Oct-2027; timings not announced yet). They win over
+# the holiday list. When the timings are known, write them here like this:
+#   special_hours = { "2027-10-29" = [{ name = "Muhurat", start = "18:00", end = "19:00" }] }
+special_hours = {}
+sessions = [
+  { name = "Session 1", start = "05:15", end = "15:40" },
+  { name = "Session 2", start = "16:05", end = "02:45" },
+]
+
+[live_watch]
+enabled = true
+url = "https://www.nseix.com/api/streamer-market-watch/"
+json_path = ["MBP_data_Market_Watch"]
+records_field = "token_data"
+time_format = "%d-%b-%Y %H:%M:%S"
+expiry_format = "%d-%b-%Y"
+
+[live_watch.fields]                    # our name = field on the website
+instrument = "INSTRUMENTTYPE"
+symbol = "SYMBOL"
+expiry = "EXPIRYDATE"
+option_type = "OPTIONTYPE"
+strike = "STRIKEPRICE"
+ltp = "LASTPRICE"
+prev_close = "CLOSE"
+change = "CHANGE"
+pct_change = "PERCHANGE"
+exchange_time = "LTT"
+
+[categories]                           # website's instrument type -> our category
+FUTIDX = "index_futures"
+"Index Futures" = "index_futures"      # contracts traded only as block trades come under these longer names
+OPTIDX = "index_options"
+"Index Options" = "index_options"
+FUTSTK = "stock_futures"
+"Stock Futures" = "stock_futures"
+OPTSTK = "stock_options"
+"Stock Options" = "stock_options"
+FUTCUR = "currency_futures"
+OPTCUR = "currency_options"
+FUTCBI = "bond_futures"
+USAIDR = "us_stocks"
+EQTYDR = "depository_receipts"
+
+[display]
+no_expiry = ["us_stocks", "depository_receipts"]   # not derivatives; the site gives them a dummy 2035 expiry
+
+[display.names]                        # NSE IX symbol -> name on the ticker
+NIFTY = "NIFTY 50"
+BANKNIFTY = "NIFTY BANK"
+FINNIFTY = "NIFTY Financial Services"
+NIFTYIT = "NIFTY IT"
+NIFTYNXT50 = "NIFTY NEXT 50"
+MIDCPNIFTY = "NIFTY MIDCAP Select"
+NIFTYFPI = "NIFTY INDIA FPI 150"
+
+# ---------- Settlement price for index futures that have no live price ----------
+[settlement]
+enabled = true                         # false = leave those indices out until they trade
+symbols = ["NIFTY", "BANKNIFTY", "FINNIFTY", "NIFTYIT", "NIFTYNXT50", "MIDCPNIFTY", "NIFTYFPI"]
+latest_url = "https://www.nseix.com/api/daily-settlement-prices"      # tells which file is the newest
+latest_field = "FILE_NAME"
+allowed_host = "https://www.nseix.com/"
+file_url = "https://www.nseix.com/api/content/daily_report/G_T_DSP_INDEX_{date}.csv"
+file_date_format = "%d%m%Y"
+check_every_minutes = 30
+look_back_days = 7                     # how far back to look for the previous day's file (for the change)
+date_format = "%d-%b-%Y"
+instrument = "FUTIDX"
+columns = { date = "DATE", instrument = "INSTRUMENT TYPE", symbol = "SYMBOL", expiry = "EXPIRY DATE", price = "SETTLEMENT PRICE" }

@@ -1,0 +1,281 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NSE IX ticker</title>
+<style>
+  * { box-sizing: border-box; margin: 0; }
+  html, body { height: 100%; overflow: hidden; background: var(--surround, #000); }
+  body.idle { cursor: none; }
+  #band { position: absolute; left: 0; right: 0; background: var(--background, #101c38); color: var(--text, #fff);
+          overflow: hidden; line-height: 1; }
+  .line { display: flex; align-items: center; overflow: hidden; }
+  .strip { display: flex; align-items: center; height: 100%; flex: none; white-space: nowrap; transform-origin: 0 50%; will-change: transform; }
+  .slot { flex: none; display: flex; align-items: center; height: 100%; overflow: hidden; }
+  .item, .title { flex: none; display: flex; align-items: center; font-variant-numeric: tabular-nums; }
+  .title { margin: 0 1.5em 0 .5em; font-weight: 700; }
+  .title b { border: .08em solid; padding: .3em .6em; border-radius: .2em; font-size: .8em; letter-spacing: .03em; }
+  .title .small { margin-left: .8em; font-weight: 400; }
+  .name { font-weight: 700; }
+  .small { font-size: .62em; opacity: .8; }
+  .up { color: var(--up); } .down { color: var(--down); }
+  .plain .item { margin-right: 1.5em; gap: .5em; }
+  .plain .item::before { content: ""; width: .2em; height: .85em; background: var(--way, currentColor); }
+  .cards .item { margin-right: .7em; gap: .5em; height: min(1.9em, 94%); padding: 0 .5em; border-left: .25em solid var(--way, #8a8f9c);
+                 border-radius: .32em; background: var(--card); color: var(--card_text); }
+  /* LED board: one dark tile per price. Name and % on top, price and points below. The bar and arrow show the direction. */
+  .led .item { display: grid; grid-template-columns: auto auto; align-content: center; column-gap: .8em; row-gap: .1em; height: 97%;
+               margin-right: .45em; padding: 0 .6em 0 .5em; border-left: .22em solid var(--way, #7c8494); border-radius: .16em;
+               background: var(--card); color: var(--card_text); }
+  .led .item > :nth-child(even) { text-align: right; color: var(--way, inherit); font-weight: 700; }
+  .led .item > :nth-child(1) { font-weight: 700; }
+  .led .item > :nth-child(3) { color: var(--text); }
+  .led .small { margin-left: .5em; font-weight: 400; color: #b9c0cc; opacity: 1; }
+  .led .title { margin: 0 .8em 0 .4em; }
+  .led .title b { border: 0; background: var(--text); color: var(--background); font-size: 1em; padding: .35em .6em; }
+  .led .old { opacity: 1; } .led .old > :nth-child(n+2) { color: #a3a9b5; }
+  .old { opacity: .65; } .old .up, .old .down { color: inherit; }
+  #ruler { position: fixed; inset: 0; pointer-events: none; color: #ffe14d; font: 700 16px Arial, sans-serif; }
+  #ruler div { position: absolute; left: 0; right: 0; border-top: 2px solid; display: flex; justify-content: space-between; padding: 0 8px; }
+  #ruler span { background: #101c38; padding: 0 4px; }
+  #message { position: absolute; inset: 0; display: flex; align-items: center; padding: 0 1em; transform-origin: 0 50%; white-space: nowrap; }
+</style>
+</head>
+<body>
+<div id="band"><div id="message">Waiting for prices</div><div id="lines"></div></div>
+<script>
+"use strict";
+const band = document.getElementById("band"), lines = document.getElementById("lines"), message = document.getElementById("message");
+let look = null, config = null, prices = null, rows = [], speed = 0;
+
+const el = (cls, text, tag = "span") => {
+  const e = document.createElement(tag);
+  e.className = cls;
+  if (text !== undefined) e.textContent = text;
+  return e;
+};
+const number = (v, signed) => (signed && v > 0 ? "+" : "") + v.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const day = iso => new Date(iso + "T00:00:00").toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "2-digit" });
+const clock = iso => iso.slice(11, 16);
+const key = i => [i.source, i.category, i.symbol].join("|");
+
+/* ---------- what to show on each line, in order ---------- */
+function makeLists() {
+  const out = [[], []], hidden = new Set(look.hidden);
+  // no new file from the scraper for a while: every "live" price is really an old one
+  const silent = Date.now() - Date.parse(prices.generated_at) > config.stale_after_minutes * 60000;
+  for (const g of look.groups) {
+    const group = config.groups.find(c => c.id === g.id);
+    if (!g.on || !group) continue;
+    let items = prices.items.filter(i => i.feed === group.feed && i.ltp !== null && !hidden.has(key(i)) &&
+      (!group.categories.length || group.categories.includes(i.category)));
+    if (look.nearest_expiry_only) {
+      const first = {};
+      for (const i of items) if (i.expiry && (!first[key(i)] || i.expiry < first[key(i)])) first[key(i)] = i.expiry;
+      items = items.filter(i => !i.expiry || i.expiry === first[key(i)]);
+    }
+    if (!items.length) continue;
+    const line = out[look.layout === "double" ? g.line - 1 : 0];
+    if (look.show_titles) {
+      const open = prices.sources[group.feed]?.market_open;
+      line.push({ id: "title|" + g.id, title: group.title, note: open === false ? "Market closed" : group.note });
+    }
+    for (const i of items) line.push(silent && i.status === "live" ? { ...i, status: "stale" } : i);
+  }
+  if (look.layout === "single") return [out[0]];
+  // everything is on one line: share it between both, so no line stays empty
+  const all = out[0].length ? out[0] : out[1];
+  if (!out[0].length || !out[1].length) return [all.slice(0, Math.ceil(all.length / 2)), all.slice(Math.ceil(all.length / 2))];
+  return out;
+}
+
+function draw(i) {
+  if (i.title) {
+    const t = el("title");
+    t.append(el("", i.title, "b"));
+    if (i.note) t.append(el("small", i.note));
+    return t;
+  }
+  const way = i.change > 0 ? "up" : i.change < 0 ? "down" : "";
+  const e = el("item" + (i.status === "stale" ? " old" : ""));
+  if (way && i.status !== "stale") e.style.setProperty("--way", `var(--${way})`);
+  const about = [];
+  if (i.expiry && look.show_expiry) about.push(day(i.expiry));
+  if (i.strike) about.push(i.strike.toLocaleString("en-IN") + " " + (i.option_type || ""));
+  const pct = i.pct_change === null ? "" : number(i.pct_change, true) + "%", points = i.change === null ? "" : number(i.change, true);
+  const late = i.status === "settlement" ? "Settlement" : i.status === "stale" ? "as of " + clock(i.exchange_time || i.fetched_at) : "";
+  if (look.style === "led") {
+    const cell = (text, small) => { const c = el("", text); if (small) c.append(el("small", small)); return c; };
+    const show = look.change_shown, arrow = way === "up" ? "▲ " : way === "down" ? "▼ " : "";
+    e.append(cell(i.name, about.join("  ")), cell(show === "points" ? "" : arrow + pct), cell(number(i.ltp), late), cell(show === "percent" ? "" : (show === "points" ? arrow : "") + points));
+    return e;
+  }
+  e.append(el("name", i.name));
+  if (about.length) e.append(el("small", about.join("  ")));
+  e.append(el("", number(i.ltp)));
+  if (i.change !== null) {
+    e.append(el(way, !pct || look.change_shown === "points" ? points : look.change_shown === "percent" ? pct : `${points} (${pct})`));
+  }
+  if (late) e.append(el("small", late));
+  return e;
+}
+
+/* ---------- moving lines ----------
+   Items leave on the left and join on the right, always drawn with the newest price.
+   A line is laid out at its true width (screen width x stretch) and then squeezed to fit, so that a wall which
+   stretches the picture sideways shows normal letters again. */
+class Row {
+  constructor() {
+    this.box = el("line", undefined, "div");
+    this.strip = el("strip", undefined, "div");
+    this.box.append(this.strip);
+    this.list = []; this.next = 0; this.lastId = null;
+    this.clear();
+  }
+  clear() { this.strip.replaceChildren(); this.widths = []; this.total = 0; this.offset = 0; }
+  set(list, restart) {
+    this.list = list;
+    const at = list.findIndex(i => i.id === this.lastId);
+    this.next = restart ? 0 : at >= 0 ? at + 1 : Math.min(this.next, list.length);
+    if (restart || !list.length) this.clear();
+  }
+  fill(view) {
+    while (this.list.length && this.total - this.offset < view * 1.1 && this.widths.length < 800) {
+      if (this.next >= this.list.length) this.next = 0;
+      const i = this.list[this.next], slot = el("slot", undefined, "div");
+      slot.append(draw(i));
+      this.strip.append(slot);
+      const w = slot.offsetWidth + 1;
+      if (w === 1) { slot.remove(); return; }          // page not visible yet
+      slot.style.width = w + "px";                     // whole pixels, so removing an item never shifts the rest
+      this.next++; this.lastId = i.id;
+      this.widths.push(w); this.total += w;
+    }
+  }
+  move(distance, view) {
+    this.offset += distance;
+    while (this.widths.length && this.offset >= this.widths[0]) {
+      const w = this.widths.shift();
+      this.offset -= w; this.total -= w;
+      this.strip.firstChild.remove();
+    }
+    this.fill(view);
+    this.strip.style.transform = `scaleX(${1 / look.stretch}) translate3d(${-this.offset}px,0,0)`;
+  }
+}
+
+let before = 0;
+function frame(now) {
+  const passed = Math.min(now - before, 100) / 1000;   // no jump after the page was hidden
+  before = now;
+  if (look) for (const row of rows) row.move(look.paused ? 0 : speed * passed, innerWidth * look.stretch);
+  requestAnimationFrame(frame);
+}
+
+function refreshList(restart) {
+  if (!look || !prices) return;
+  const lists = makeLists();
+  if (rows.length !== lists.length) {
+    rows = lists.map(() => new Row());
+    lines.replaceChildren(...rows.map(r => r.box));
+    restart = true;
+  }
+  for (const r of rows) r.box.style.height = look.band_height / rows.length + "vh";
+  rows.forEach((r, n) => r.set(lists[n], restart));
+  const empty = lists.every(l => !l.length);
+  message.style.display = empty ? "" : "none";
+  message.textContent = prices.items.length ? "Nothing selected. Choose instruments on the control panel." : "Waiting for prices";
+}
+
+/* % of the whole screen -> pixels on this page. Without full screen, the browser's tabs and address bar take the top
+   of the screen, so the middle of the page is lower than the middle of the screen. */
+function onPage(percent) {
+  const plain = innerHeight * percent / 100;
+  if (self !== top || document.fullscreenElement || !outerWidth || !outerHeight) return plain;
+  const zoom = outerWidth / innerWidth, pageTop = (window.screenY - (screen.availTop ?? 0)) + (outerHeight - innerHeight * zoom);
+  return pageTop >= 0 && pageTop < screen.height / 2 ? (screen.height * percent / 100 - pageTop) / zoom : plain;
+}
+
+function applyLook() {
+  const s = document.documentElement.style, count = look.layout === "double" ? 2 : 1;
+  for (const [name, color] of Object.entries(look.colors)) s.setProperty("--" + name, color);
+  band.className = look.style;
+  band.style.height = look.band_height + "vh";
+  const height = innerHeight * look.band_height / 100;
+  band.style.top = Math.min(Math.max(onPage(look.center) - height / 2, 0), innerHeight - height) + "px";
+  band.style.fontSize = look.band_height / count * Math.min(look.text_size, look.style === "led" ? 42 : 100) / 100 + "vh";
+  band.style.fontFamily = `"${look.font}", sans-serif`;
+  message.style.transform = `scaleX(${1 / look.stretch})`;
+  speed = innerWidth * look.stretch / look.cross_seconds;
+}
+
+/* ---------- reading from the local server ---------- */
+const layout = l => JSON.stringify([l.style, l.layout, l.stretch, l.band_height, l.text_size, l.font, l.groups, l.hidden, l.show_titles, l.show_expiry, l.nearest_expiry_only, l.change_shown]);
+
+async function readLook() {
+  try {
+    const r = await (await fetch("/api/display")).json();
+    if (saving) throw 0;                               // an arrow key is being saved: read again next time
+    const changed = !look || layout(r.display) !== layout(look);
+    config = r.config; look = r.display;
+    applyLook();
+    if (changed) refreshList(true);
+  } catch { /* server stopped: keep showing the last prices, they turn grey after a few minutes */ }
+  setTimeout(readLook, (config?.settings_check_seconds ?? 2) * 1000);
+}
+async function readPrices() {
+  try {
+    const r = await fetch("/api/prices");
+    if (r.ok) prices = await r.json();
+  } catch { /* same */ }
+  refreshList(false);
+  setTimeout(readPrices, prices ? (config?.prices_check_seconds ?? 10) * 1000 : 2000);
+}
+
+/* ---------- screen ---------- */
+addEventListener("resize", () => { if (look) { applyLook(); refreshList(true); } });
+addEventListener("dblclick", () => document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen());
+/* Up / Down arrows: move the ticker while watching the big screen. R: numbered lines, to see which part it shows. */
+let saving;
+addEventListener("keydown", e => {
+  const step = { ArrowUp: -1, ArrowDown: 1 }[e.key];
+  if (step && look) {
+    e.preventDefault();
+    const [low, high] = config.limits.center;
+    look.center = Math.min(Math.max(look.center + step, low), high);
+    applyLook();
+    clearTimeout(saving);
+    saving = setTimeout(async () => {
+      try { await fetch("/api/display", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(look) }); } catch { /* server stopped */ }
+      saving = null;
+    }, 400);
+  } else if (e.key.toLowerCase() === "r" && !e.ctrlKey && !e.metaKey) {
+    const old = document.getElementById("ruler");
+    if (old) return old.remove();
+    const ruler = el("", undefined, "div");
+    ruler.id = "ruler";
+    for (let p = 5; p < 100; p += 5) {
+      if (onPage(p) < 0 || onPage(p) > innerHeight) continue;     // behind the browser's own bars
+      const l = el("", undefined, "div");
+      l.style.top = onPage(p) + "px";
+      for (let n = 0; n < 9; n++) l.append(el("", p));
+      ruler.append(l);
+    }
+    document.body.append(ruler);
+  }
+});
+let idle;
+addEventListener("mousemove", () => {
+  document.body.classList.remove("idle");
+  clearTimeout(idle);
+  idle = setTimeout(() => document.body.classList.add("idle"), 3000);
+});
+async function stayAwake() {                            // keeps the screen on while the ticker is visible
+  try { if (self === top && !document.hidden) await navigator.wakeLock?.request("screen"); } catch { /* not allowed on battery saver */ }
+}
+addEventListener("visibilitychange", stayAwake);
+stayAwake(); readLook(); readPrices(); requestAnimationFrame(frame);
+</script>
+</body>
+</html>

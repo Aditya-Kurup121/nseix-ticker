@@ -1,0 +1,304 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ticker control panel</title>
+<style>
+  :root { --ink: #211c42; --soft: #5f5a7a; --line: #d9d6e6; --brand: #3a2d7d; --page: #f3f2f8; --ok: #0a7a3d; --bad: #b3261e; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 15px/1.45 "Segoe UI", system-ui, sans-serif; color: var(--ink); background: var(--page); }
+  header { background: var(--brand); color: #fff; padding: 14px 24px; display: flex; gap: 12px 20px; align-items: center; flex-wrap: wrap; }
+  h1 { font-size: 20px; margin: 0; flex: 1; font-weight: 600; min-width: 200px; }
+  h2 { font-size: 16px; margin: 0 0 12px; } h2.later { margin-top: 18px; }
+  .head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: start; gap: 4px 12px; margin-bottom: 8px; min-height: 36px; }
+  button[aria-pressed=true] { background: var(--brand); color: #fff; border-color: var(--brand); } button[aria-pressed=true]:hover { background: var(--brand); }
+  [hidden] { display: none !important; }
+  main { max-width: 1240px; margin: 0 auto; padding: 20px 24px 48px; display: grid; gap: 20px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  section { background: #fff; border: 1px solid var(--line); border-radius: 8px; padding: 18px 20px; min-width: 0; }
+  .stack { display: grid; gap: 20px; align-content: start; min-width: 0; }
+  .wide { grid-column: 1 / -1; }
+  button, select, input[type=search] { font: inherit; color: inherit; min-height: 36px; border: 1px solid #aaa5c4; border-radius: 6px; background: #fff; padding: 5px 12px; }
+  button { cursor: pointer; } button:hover:not(:disabled) { background: #eceaf6; } button:disabled { opacity: .35; cursor: default; }
+  header button, header a { color: var(--brand); background: #fff; border: 0; border-radius: 6px; padding: 7px 14px; text-decoration: none; min-height: 36px; }
+  header button { min-width: 88px; font-weight: 600; } header a:hover { background: #eceaf6; }
+  :focus-visible { outline: 3px solid #e0a100; outline-offset: 2px; }
+  #saved { min-width: 130px; text-align: right; font-size: 14px; }
+  #saved.bad { background: #fff; color: var(--bad); padding: 4px 10px; border-radius: 6px; font-weight: 600; }
+  #preview { position: relative; overflow: hidden; border-radius: 4px; background: #000; aspect-ratio: 16 / 9; }
+  #preview iframe { position: absolute; left: 0; top: 0; width: 1600px; height: 900px; border: 0; transform-origin: 0 0; pointer-events: none; }
+  .row { display: grid; grid-template-columns: 130px 1fr 128px; gap: 12px; align-items: center; min-height: 44px; }
+  .row output { color: var(--soft); font-size: 14px; }
+  .row > select { grid-column: 2 / -1; justify-self: start; min-width: 160px; }
+  input[type=range] { width: 100%; accent-color: var(--brand); }
+  input[type=checkbox] { width: 18px; height: 18px; accent-color: var(--brand); margin: 0; flex: none; }
+  .check { display: flex; gap: 10px; align-items: center; min-height: 36px; cursor: pointer; }
+  .colors { display: flex; flex-wrap: wrap; gap: 14px 20px; margin-top: 14px; }
+  .colors label { display: grid; gap: 4px; font-size: 14px; color: var(--soft); }
+  input[type=color] { width: 64px; height: 36px; padding: 2px; border: 1px solid #aaa5c4; border-radius: 6px; background: #fff; }
+  .buttons { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  ol, ul { list-style: none; margin: 0; padding: 0; }
+  #groups li { display: flex; align-items: center; gap: 8px; border-top: 1px solid var(--line); padding: 6px 0; }
+  #groups li:first-child { border: 0; } #groups .check { flex: 1; }
+  .count { color: var(--soft); font-size: 14px; }
+  #groups button { width: 36px; padding: 0; }
+  #tools { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 14px; } #tools input { flex: 1; min-width: 200px; }
+  #items h3 { font-size: 14px; margin: 14px 0 4px; color: var(--soft); }
+  #items ul { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 0 20px; }
+  #items .check span:first-of-type { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #items .price { color: var(--soft); font-size: 14px; font-variant-numeric: tabular-nums; }
+  table { width: 100%; border-collapse: collapse; } th, td { text-align: left; padding: 8px 12px 8px 0; border-top: 1px solid var(--line); vertical-align: top; }
+  th { font-weight: 600; font-size: 14px; color: var(--soft); border: 0; } .ok { color: var(--ok); } .bad { color: var(--bad); }
+  .scroll { overflow-x: auto; }
+  @media (max-width: 860px) { main { grid-template-columns: minmax(0, 1fr); padding: 14px; } .row { grid-template-columns: 100px 1fr; } .row output { grid-column: 2; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>Ticker control panel</h1>
+  <span id="saved" role="status"></span>
+  <button id="pause" type="button">Pause</button>
+  <a href="/ticker" target="_blank">Open ticker</a>
+</header>
+<main>
+  <section><div class="head"><h2>Preview</h2><select id="view" aria-label="Preview shows"><option value="wall">As seen on the wall (left part)</option><option value="laptop">Laptop picture</option></select></div><div id="preview"><iframe src="/ticker" title="Ticker preview" tabindex="-1"></iframe></div>
+    <h2 class="later">Screen</h2><div class="buttons" id="screens"></div>
+  </section>
+
+  <section>
+    <h2>Speed and size</h2>
+    <div class="row"><label for="layout">Lines</label><select id="layout"></select></div>
+    <div class="row"><label for="cross_seconds">Crossing time</label><input type="range" id="cross_seconds"><output for="cross_seconds"></output></div>
+    <div class="row"><label for="band_height">Band height</label><input type="range" id="band_height"><output for="band_height"></output></div>
+    <div class="row"><label for="text_size">Text size</label><input type="range" id="text_size"><output for="text_size"></output></div>
+    <div class="row"><label for="center">Vertical position</label><input type="range" id="center"><output for="center"></output></div>
+    <div class="row"><label for="stretch">Wall stretch</label><input type="range" id="stretch" step="0.1"><output for="stretch"></output></div>
+    <div class="row"><label for="font">Font</label><select id="font"></select></div>
+  </section>
+
+  <div class="stack">
+  <section>
+    <h2>Look</h2>
+    <div class="buttons" id="presets"></div>
+    <div class="row"><label for="style">Style</label><select id="style"></select></div>
+    <div class="colors" id="colors"></div>
+  </section>
+  <section>
+    <h2>Details</h2>
+    <div class="row"><label for="change_shown">Change shown</label><select id="change_shown"></select></div>
+    <label class="check"><input type="checkbox" id="show_titles"> Show the group name before each group</label>
+    <label class="check"><input type="checkbox" id="show_expiry"> Show expiry dates</label>
+    <label class="check"><input type="checkbox" id="nearest_expiry_only"> NSE IX: show only the nearest expiry</label>
+    <div class="buttons" style="margin-top:16px"><button id="reset" type="button">Reset to defaults</button></div>
+  </section>
+  </div>
+
+  <section>
+    <h2>Groups</h2>
+    <ol id="groups"></ol>
+  </section>
+
+
+  <section class="wide">
+    <h2>Instruments</h2>
+    <div id="tools"><input type="search" id="search" placeholder="Search by name" aria-label="Search instruments">
+      <button type="button" id="all">Show all listed</button><button type="button" id="none">Hide all listed</button></div>
+    <div id="items"></div>
+  </section>
+
+  <section class="wide"><h2>Data feeds</h2><div class="scroll"><table><thead><tr><th>Feed</th><th>Market</th><th>Prices</th><th>Last collected</th><th>State</th></tr></thead><tbody id="feeds"></tbody></table></div></section>
+</main>
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const SLIDERS = { cross_seconds: v => v + " seconds", band_height: v => v + "% of screen", text_size: v => v + "% of line",
+  center: v => v + "% from top", stretch: v => v === 1 ? "None" : v.toFixed(1) + " times" };
+const CHECKS = ["show_titles", "show_expiry", "nearest_expiry_only"];
+const CHOICES = { layout: { single: "One line", double: "Two lines" }, style: { led: "LED board", cards: "Cards", plain: "Plain text" }, font: {},
+  change_shown: { both: "Points and %", percent: "Only %", points: "Only points" } };
+const COLORS = { background: "Band", text: "Text", card: "Card", card_text: "Card text", up: "Rise", down: "Fall", surround: "Rest of screen" };
+const FEEDS = { nse_indices: "NSE indices", nse_stocks: "NSE stocks", nseix: "NSE IX contracts" };
+let look = null, config = null, prices = null, timer, unsaved = false;
+
+const el = (tag, text, props = {}) => Object.assign(document.createElement(tag), text === undefined ? {} : { textContent: text }, props);
+const key = i => [i.source, i.category, i.symbol].join("|");
+
+/* ---------- saving: every change is sent at once ---------- */
+function say(text, bad) { $("saved").textContent = text; $("saved").className = bad ? "bad" : ""; }
+async function post(url, body) {
+  const r = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  const j = await r.json();
+  if (!r.ok) throw new Error(j.error);
+  return j.display;
+}
+function changed() {
+  unsaved = true;
+  say("Saving");
+  clearTimeout(timer);
+  timer = setTimeout(async () => {
+    try { await post("/api/display", look); unsaved = false; say("Saved"); }
+    catch (e) { say(e instanceof TypeError ? "Not saved: the ticker program is not running" : "Not saved: " + e.message, true); }
+  }, 250);
+}
+
+/* ---------- drawing the controls ---------- */
+function drawControls() {
+  for (const [id, words] of Object.entries(SLIDERS)) {
+    [$(id).min, $(id).max] = config.limits[id];
+    $(id).value = look[id];
+    document.querySelector(`output[for=${id}]`).textContent = words(look[id]);
+  }
+  for (const id in CHOICES) {
+    if (!config.choices[id]) continue;                 // older program still running
+    $(id).replaceChildren(...config.choices[id].map(v => el("option", CHOICES[id][v] ?? v, { value: v })));
+    $(id).value = look[id];
+  }
+  for (const id of CHECKS) $(id).checked = look[id];
+  $("pause").textContent = look.paused ? "Play" : "Pause";
+  $("presets").replaceChildren(...Object.entries(config.presets).map(([name, p]) =>
+    el("button", name, { type: "button", onclick() { Object.assign(look, structuredClone(p)); drawControls(); changed(); } })));
+  drawScreens();
+  $("colors").replaceChildren(...Object.entries(COLORS).map(([id, name]) => {
+    const l = el("label", name);
+    l.append(el("input", undefined, { type: "color", value: look.colors[id], oninput() { look.colors[id] = this.value; changed(); } }));
+    return l;
+  }));
+  drawGroups(); fit();
+}
+
+function drawScreens() {
+  $("screens").replaceChildren(...Object.entries(config.screens).map(([name, values]) => {
+    const b = el("button", name, { type: "button", onclick() { Object.assign(look, values); drawControls(); changed(); } });
+    b.setAttribute("aria-pressed", Object.entries(values).every(([k, v]) => look[k] === v));
+    return b;
+  }));
+}
+
+const inGroup = g => (prices?.items ?? []).filter(i => i.feed === g.feed && (!g.categories.length || g.categories.includes(i.category)));
+
+function drawGroups(focus) {
+  $("groups").replaceChildren(...look.groups.map((g, n) => {
+    const group = config.groups.find(c => c.id === g.id), li = el("li"), label = el("label", undefined, { className: "check" });
+    label.append(el("input", undefined, { type: "checkbox", checked: g.on, onchange() { g.on = this.checked; changed(); } }),
+      el("span", group.title), el("span", inGroup(group).length + " listed", { className: "count" }));
+    li.append(label);
+    if (look.layout === "double") {
+      const line = el("select", undefined, { onchange() { g.line = Number(this.value); changed(); } });
+      line.append(el("option", "Line 1", { value: 1 }), el("option", "Line 2", { value: 2 }));
+      line.value = g.line;
+      line.setAttribute("aria-label", "Line for " + group.title);
+      li.append(line);
+    }
+    for (const [step, sign, word] of [[-1, "↑", "up"], [1, "↓", "down"]]) {
+      const b = el("button", sign, { type: "button", id: `move-${g.id}-${word}`, title: "Move " + word, disabled: !look.groups[n + step],
+        onclick() { look.groups.splice(n + step, 0, look.groups.splice(n, 1)[0]); drawGroups(b.id); drawItems(); changed(); } });
+      b.setAttribute("aria-label", `Move ${group.title} ${word}`);
+      li.append(b);
+    }
+    return li;
+  }));
+  if (focus) $(focus).focus();
+}
+
+/* one tick per symbol: hiding NIFTY futures hides every expiry, and stays hidden when a contract expires */
+function listed(g) {
+  const seen = new Map(), find = $("search").value.trim().toLowerCase();
+  for (const i of inGroup(g)) if (!seen.has(key(i)) && (i.name + " " + i.symbol).toLowerCase().includes(find)) seen.set(key(i), i);
+  return seen;
+}
+function drawItems() {
+  const box = $("items"), out = [], active = document.activeElement?.dataset?.key;
+  for (const { id } of look.groups) {
+    const g = config.groups.find(c => c.id === id), items = listed(g);
+    if (!items.size) continue;
+    const ul = el("ul");
+    for (const [k, i] of items) {
+      const li = el("li"), label = el("label", undefined, { className: "check" }), c = el("input", undefined, { type: "checkbox", checked: !look.hidden.includes(k) });
+      c.dataset.key = k;
+      c.onchange = () => { setHidden([k], !c.checked); changed(); };
+      label.append(c, el("span", i.name, { title: i.symbol }),
+        el("span", i.ltp === null ? "No price" : i.ltp.toLocaleString("en-IN", { minimumFractionDigits: 2 }), { className: "price" }));
+      li.append(label); ul.append(li);
+    }
+    out.push(el("h3", g.title), ul);
+  }
+  box.replaceChildren(...(out.length ? out : [el("p", prices?.items.length ? "No instrument matches this search." : "No prices collected yet.")]));
+  if (active) [...box.querySelectorAll("input")].find(c => c.dataset.key === active)?.focus();
+}
+function setHidden(keys, hide) {
+  const s = new Set(look.hidden);
+  for (const k of keys) hide ? s.add(k) : s.delete(k);
+  look.hidden = [...s];
+}
+function setListed(hide) {
+  setHidden(config.groups.flatMap(g => [...listed(g).keys()]), hide);
+  drawItems(); changed();
+}
+
+function drawFeeds() {
+  const late = Date.now() - Date.parse(prices.generated_at) > config.stale_after_minutes * 60000;
+  $("feeds").replaceChildren(...Object.entries(prices.sources).map(([id, s]) => {
+    const tr = el("tr"), problem = s.error ? "Problem: " + s.error : late ? "Collection has stopped" : "";
+    tr.append(el("td", FEEDS[id] ?? id), el("td", s.market_open ? "Open" : "Closed"), el("td", s.items),
+      el("td", s.last_success ? new Date(s.last_success).toLocaleString("en-GB", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" }) : "Never"),
+      el("td", problem || "Working", { className: problem ? "bad" : "ok" }));
+    return tr;
+  }));
+}
+
+/* ---------- events ---------- */
+for (const [id, words] of Object.entries(SLIDERS)) $(id).oninput = function () {
+  look[id] = Number(this.value); document.querySelector(`output[for=${id}]`).textContent = words(look[id]); drawScreens(); fit(); changed();
+};
+for (const id in CHOICES) $(id).onchange = function () { look[id] = this.value; drawScreens(); drawGroups(); changed(); };
+$("view").onchange = () => fit();
+for (const id of CHECKS) $(id).onchange = function () { look[id] = this.checked; changed(); };
+$("pause").onclick = () => { look.paused = !look.paused; $("pause").textContent = look.paused ? "Play" : "Pause"; changed(); };
+$("search").oninput = drawItems;
+$("all").onclick = () => setListed(false);
+$("none").onclick = () => setListed(true);
+$("reset").onclick = async () => {
+  if (!confirm("Reset speed, size, colours, groups and hidden instruments to the defaults?")) return;
+  clearTimeout(timer);
+  try { look = await post("/api/display/reset", {}); unsaved = false; drawControls(); drawItems(); say("Saved"); }
+  catch { say("Not reset: the ticker program is not running", true); }
+};
+/* On the wall the picture is pulled sideways: the preview does the same and shows the left part of the wall. */
+function fit() {
+  const k = $("preview").clientWidth / 1600, pull = look && $("view").value === "wall" ? look.stretch : 1;
+  $("preview").firstChild.style.transform = `scale(${k * pull}, ${k})`;
+  $("view").hidden = !look || look.stretch === 1;
+}
+/* Settings may have been changed elsewhere (arrow keys on the ticker, a restart): read them again on coming back here. */
+async function reread() {
+  if (!look || unsaved || document.hidden) return;
+  try {
+    const r = await (await fetch("/api/display")).json();
+    if (!unsaved && JSON.stringify(r) !== JSON.stringify({ display: look, config })) { config = r.config; look = r.display; drawControls(); drawItems(); }
+  } catch { /* readPrices reports it */ }
+}
+addEventListener("focus", reread);
+addEventListener("visibilitychange", reread);
+new ResizeObserver(fit).observe($("preview"));
+
+async function readPrices() {
+  try {
+    const r = await fetch("/api/prices");
+    if (r.ok) { prices = await r.json(); drawItems(); drawGroupsQuietly(); }
+    if (!unsaved && $("saved").className === "bad") say("");
+  } catch { say("The ticker program is not running", true); }
+  if (prices) drawFeeds();
+  setTimeout(readPrices, prices ? config.prices_check_seconds * 1000 : 2000);
+}
+function drawGroupsQuietly() { if (!$("groups").contains(document.activeElement)) drawGroups(); }
+
+(async function begin() {
+  try {
+    const r = await (await fetch("/api/display")).json();
+    config = r.config; look = r.display;
+  } catch { say("The ticker program is not running", true); return setTimeout(begin, 2000); }
+  drawControls(); drawItems(); readPrices();
+})();
+</script>
+</body>
+</html>

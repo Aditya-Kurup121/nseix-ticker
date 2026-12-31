@@ -1,0 +1,27 @@
+# ============================================================
+# Office ticker - shared settings (no code changes needed for anything in here)
+# ============================================================
+
+[project]
+utc_offset = "+05:30"                  # India time
+data_dir = "data"                      # latest.json and history/ are written here (inside this folder, or a full path)
+logs_dir = "logs"
+latest_file = "latest.json"            # the file the ticker page will read
+save_daily_csv = true                  # data/history/<date>.csv, for checking the prices later
+
+[refresh]
+every_seconds = 60                     # one round per minute (sir's rule: never faster)
+stale_after_minutes = 8                # market open but no newer price than this -> marked "stale"
+closed_retry_minutes = 5               # market closed and the first fetch failed -> try again after this long
+
+[http]
+user_agent = "NSEIX-office-ticker/1.0" # our program says openly what it is
+certificates = "system"                # "system" = Windows checks certificates, like a browser (office networks need this)
+                                       # "certifi" = Python's own list, or a path to a company certificate (.pem / .cer)
+timeout_seconds = 15
+max_retries = 1
+retry_wait_seconds = 3
+
+[logging]
+level = "INFO"
+keep_days = 14
